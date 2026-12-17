@@ -1,0 +1,34 @@
+# The LoopGate build pushes a branch named publish/v<version> with the installers
+# in files/. This turns it into a release, then deletes the branch.
+name: Publish
+
+on:
+  push:
+    branches: ['publish/v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish release
+        run: |
+          tag="${BRANCH#publish/}"
+          test -s files/latest.json
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" files/* --clobber
+          else
+            gh release create "$tag" files/* --target main --title "LoopGate ${tag#v}" --notes-file notes.md
+          fi
+
+      - name: Delete the branch
+        if: always()
+        run: gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
